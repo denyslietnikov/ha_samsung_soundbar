@@ -89,7 +89,11 @@ class SoundbarMediaPlayer(MediaPlayerEntity):
 
     @property
     def state(self):
-        return self.device.state
+        power = self.device.state
+        coordinator = self.device.coordinator
+        if power == "on" and coordinator is not None:
+            return coordinator.media_playback_state or power
+        return power
 
     async def async_turn_off(self):
         await self.device.switch_off()

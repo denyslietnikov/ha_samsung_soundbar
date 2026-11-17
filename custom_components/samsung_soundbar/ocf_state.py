@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .ocf_channels import CHANNEL_NAMES, parse_channel_volume
 from .ocf_media import MEDIA_HREFS
+from .ocf_playback import MEDIA_PLAYBACK_FIELDS
 from .ocf_profiles import parse_eq_metadata
 from .ocf_track import MEDIA_TEXT_FIELDS
 
@@ -35,7 +36,9 @@ RESOURCE_FIELDS = {
     },
     BASE + "audiosync": {"audio_sync", "audio_sync_supported"},
 }
-OCF_FIELDS = frozenset().union(*RESOURCE_FIELDS.values(), MEDIA_TEXT_FIELDS)
+OCF_FIELDS = frozenset().union(
+    *RESOURCE_FIELDS.values(), MEDIA_TEXT_FIELDS, MEDIA_PLAYBACK_FIELDS
+)
 POLL_HREFS = tuple(RESOURCE_FIELDS)
 DIAGNOSTIC_HREFS = (*POLL_HREFS, *MEDIA_HREFS)
 

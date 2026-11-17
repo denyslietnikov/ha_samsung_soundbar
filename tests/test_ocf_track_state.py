@@ -9,6 +9,23 @@ TEXT = {"media_title": "Track", "media_artist": "Artist", "media_album_name": "A
 
 
 class TestTrackState(TestCase):
+    def test_playback_is_ocf_owned_roon_only_and_uses_media_ttl(self):
+        self.state.merge("rpc", {**AIRPLAY, "sound_from_detail_name": "Roon"})
+        self.state.merge("rpc", {"media_playback_state": "paused"})
+        self.assertIsNone(self.state.value("media_playback_state"))
+        self.state.merge("ocf", {"media_playback_state": "playing"})
+        self.assertEqual(self.state.value("media_playback_state"), "playing")
+        self.assertEqual(self.state.resolve("media_playback_state").ttl, 15.0)
+        self.now = 17
+        self.assertIsNone(self.state.value("media_playback_state"))
+        self.state.merge("rpc", {**AIRPLAY, "sound_from_detail_name": "Roon"})
+        self.assertIsNone(self.state.value("media_playback_state"))
+        self.state.merge("ocf", {"media_playback_state": "paused"})
+        self.assertEqual(self.state.value("media_playback_state"), "paused")
+        self.state.merge("rpc", AIRPLAY)
+        self.state.merge("ocf", {"media_playback_state": "playing"})
+        self.assertIsNone(self.state.value("media_playback_state"))
+
     def setUp(self):
         self.now = 1.0
         self.state = SoundbarState(ocf=True, clock=lambda: self.now)

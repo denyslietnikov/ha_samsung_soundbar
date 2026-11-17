@@ -15,6 +15,7 @@ from .local_ocf import OcfError
 from .local_rpc import LocalRpcError
 from .ocf_credentials import async_complete
 from .ocf_media import MEDIA_HREFS, project_media_diagnostic
+from .ocf_playback import PLAYBACK_FIELD, PLAYBACK_HREF, project_playback_state
 from .ocf_profiles import Q800F_WOOFER
 from .ocf_state import (
     DIAGNOSTIC_HREFS,
@@ -29,7 +30,7 @@ from .ocf_track import (
     TRACK_HREF,
     project_track_text,
 )
-from .state import MEDIA_CONTEXT, SoundbarState, StateSnapshot
+from .state import MEDIA_CONTEXT, STREAM_MEDIA_FIELDS, SoundbarState, StateSnapshot
 
 LOGGER = logging.getLogger(__name__)
 LOCAL_INTERVAL = timedelta(seconds=2)
@@ -100,7 +101,7 @@ class SoundbarCoordinator(DataUpdateCoordinator[StateSnapshot]):
 
     def publish(self, *, force=False):
         if (
-            any(key in self.state.records["ocf"] for key in MEDIA_TEXT_FIELDS)
+            any(key in self.state.records["ocf"] for key in STREAM_MEDIA_FIELDS)
             and not self._media_text_allowed()
         ):
             self.state.clear_media()
@@ -259,9 +260,7 @@ class SoundbarCoordinator(DataUpdateCoordinator[StateSnapshot]):
                 if kind in {"auth", "identity", "transport", "backoff", "closed"}:
                     return
             if self._clock() >= self._next_media and self._media_text_allowed():
-                async with self._write_lock:
-                    if self._media_text_allowed():
-                        await self._read_track_text()
+                await self._read_track_text()
         except asyncio.CancelledError:
             self.state.clear_media()
             self.publish(force=True)
@@ -292,21 +291,44 @@ class SoundbarCoordinator(DataUpdateCoordinator[StateSnapshot]):
             return None
         return self.state.value(field)
 
+    @property
+    def media_playback_state(self) -> str | None:
+        """Refine HA presentation only; RPC still owns device.state/power."""
+        if not self._media_text_allowed():
+            return None
+        return self.state.value(PLAYBACK_FIELD)
+
     async def _read_track_text(self):
         client = self.ocf
         context = self.state.media_context()
         observed_at = self._clock()
         self._next_media = observed_at + MEDIA_POLL_INTERVAL
+        values = {}
+        reads = [(TRACK_HREF, project_track_text)]
+        if self.state.value("sound_from_detail_name") == "Roon":
+            reads.append((PLAYBACK_HREF, project_playback_state))
         try:
-            payload = await client.async_read(TRACK_HREF)
-            values = project_track_text(payload)
+            for href, project in reads:
+                # Let queued commands run between independent GETs, then recheck
+                # the context before issuing any more reads for this stream.
+                async with self._write_lock:
+                    if (
+                        client is not self.ocf
+                        or context != self.state.media_context()
+                        or not self._media_text_allowed()
+                    ):
+                        self.state.clear_media()
+                        return
+                    try:
+                        payload = await client.async_read(href)
+                        values.update(project(payload))
+                    except (OcfError, ValueError):
+                        # Resource-local failure must not hide another valid
+                        # media field; transport loss revokes the whole context.
+                        self.transport_changed("ocf", client.available is True)
         except asyncio.CancelledError:
             self.state.clear_media()
             raise
-        except (OcfError, ValueError):
-            self.state.clear_media()
-            self.transport_changed("ocf", client.available is True)
-            return
         if (
             client is not self.ocf
             or context != self.state.media_context()
@@ -314,7 +336,7 @@ class SoundbarCoordinator(DataUpdateCoordinator[StateSnapshot]):
         ):
             self.state.clear_media()
             return
-        # Replace the full observation atomically; omitted artist/album cannot linger.
+        # Publish one stream snapshot; failed/omitted fields cannot linger or flicker.
         self.state.clear_media()
         self.receive("ocf", values, observed_at=observed_at)
 

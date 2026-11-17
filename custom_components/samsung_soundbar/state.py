@@ -4,12 +4,14 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Any
 
+from .ocf_playback import MEDIA_PLAYBACK_FIELDS
 from .ocf_state import OCF_FIELDS
 from .ocf_track import MEDIA_TEXT_FIELDS, MEDIA_TEXT_TTL
 
 LOCAL_TTL = 120.0
 STREAMING_TTL = 15.0
 WRITE_SETTLE_TIME = 5.0
+STREAM_MEDIA_FIELDS = MEDIA_TEXT_FIELDS | MEDIA_PLAYBACK_FIELDS
 MEDIA_CONTEXT = {
     "power": ("on",),
     "input_source": ("WIFI",),
@@ -70,9 +72,9 @@ class SoundbarState:
         self._media_generation = 0
 
     def clear_media(self):
-        """Revoke every text observation and any in-flight context token."""
+        """Revoke stream observations and any in-flight context token."""
         self._media_generation += 1
-        for key in MEDIA_TEXT_FIELDS:
+        for key in STREAM_MEDIA_FIELDS:
             for values in self.records.values():
                 values.pop(key, None)
             self.pending.pop(key, None)
@@ -81,7 +83,7 @@ class SoundbarState:
             self.write_sources.pop(key, None)
 
     def media_context(self):
-        """A generation token authorizes text, never playback or device writes."""
+        """Authorize read-only stream observations, never device writes."""
         if not (
             self.use_local
             and self.use_ocf
@@ -144,7 +146,7 @@ class SoundbarState:
                 None
                 if source == "rpc" and key == "local_identifier"
                 else MEDIA_TEXT_TTL
-                if key in MEDIA_TEXT_FIELDS
+                if key in STREAM_MEDIA_FIELDS
                 else STREAMING_TTL
                 if key == "sound_from_detail_name"
                 else LOCAL_TTL
@@ -211,7 +213,7 @@ class SoundbarState:
     def invalidate(self, source, fields):
         fields = tuple(fields)
         if (source == "rpc" and set(fields) & MEDIA_CONTEXT.keys()) or (
-            source == "ocf" and set(fields) & MEDIA_TEXT_FIELDS
+            source == "ocf" and set(fields) & STREAM_MEDIA_FIELDS
         ):
             self.clear_media()
         for key in fields:
@@ -223,12 +225,16 @@ class SoundbarState:
     def _sources(self, key):
         if key in OCF_FIELDS:
             return ("ocf",) if self.use_ocf else ()
-        # Core fields belong to RPC; the three allowlisted text fields are OCF-only.
+        # Core fields belong to RPC; allowlisted stream fields are OCF-only.
         return ("rpc",) if self.use_local else ()
 
     def resolve(self, key: str) -> FieldValue | None:
-        if key in MEDIA_TEXT_FIELDS and (
+        if key in STREAM_MEDIA_FIELDS and (
             self.media_context() is None or key in self.ocf_unavailable_fields
+        ):
+            return None
+        if key in MEDIA_PLAYBACK_FIELDS and (
+            self.value("sound_from_detail_name") != "Roon"
         ):
             return None
         now = self.clock()

@@ -157,7 +157,7 @@ async def test_native_ha_text_changes_without_new_entities_or_pollers(
         ("CD", ("PLAYING", "PAUSED", "PLAYING")),
     ),
 )
-async def test_pause_diagnostics_preserve_text_and_never_derive_playback(
+async def test_pause_diagnostics_preserve_text_and_do_not_publish_state(
     hass, entry, track, wire_source, statuses
 ):
     track.status["input_source"] = wire_source
@@ -166,6 +166,7 @@ async def test_pause_diagnostics_preserve_text_and_never_derive_playback(
     before = player(hass, entry)
     features = before.attributes["supported_features"]
     for status in statuses:
+        before_status = player(hass, entry).state
 
         async def read(href, status=status):
             if href == PLAYBACK:
@@ -178,10 +179,15 @@ async def test_pause_diagnostics_preserve_text_and_never_derive_playback(
             response["media"]["resources"][PLAYBACK]["fields"]["status"]["value"]
             == status
         )
+        assert player(hass, entry).state == before_status
         await refresh(hass, entry)
         assert_text(hass, entry, PRIVATE)
         current = player(hass, entry)
-        assert current.state == "on"
+        assert current.state == (
+            {"PLAYING": "playing", "PAUSED": "paused"}[status]
+            if wire_source == "CD"
+            else "on"
+        )
         assert current.attributes["supported_features"] == features
         for attribute in (
             "entity_picture",

@@ -80,6 +80,7 @@ still need field-testing.
 | Source: Input, Sound: Mode | RPC capability-dependent | Same RPC route |
 | Volume and Sound From sensors | Local values when available | Same local values |
 | Media title / artist / album | Not exposed | Read-only Q800F AirPlay and native Roon metadata in the existing media player |
+| Native Roon playing / paused display | Not exposed | Verified OCF status in the existing media player; no playback commands or timeline |
 | Tone: Woofer | Not exposed | Validated Q800F OCF profile, -12 to +6 dB, step 1 |
 | Tone: Bass / Treble | Not exposed | Independently validated OCF profiles, -6 to +6, step 1 |
 | Channels: Center / Side / Front Top / Rear / Rear Top | Not exposed | Independent Q800F OCF sliders, -6 to +6, step 1, only while that channel reports available |
@@ -146,8 +147,12 @@ according to your history settings.
 
 Track text is visible only in normal HA media attributes, not in diagnostic
 responses or logs. There are no new entities, Artwork placeholders, image URL
-requests, duration/position guesses, playback buttons or inferred playing/paused
-states. The device's on/off state remains RPC-owned. Paused AirPlay and native
+requests, duration/position guesses or playback buttons. Native Roon's exact
+`PLAYING`/`PAUSED` observations refine the media player display while fresh RPC
+power is on and the active source is Roon. They share the 5-second media sweep
+and 15-second TTL; missing, invalid or failed status reads fall back to RPC
+on/off. AirPlay's ambiguous `STOPPED` does not become a paused state. The
+device's on/off state and control availability remain RPC-owned. Paused AirPlay and native
 Roon may retain text while the corresponding input remains active. On this Q800F,
 OCF can retain old Roon text even after switching to TV, so source gating is
 required rather than trusting a nonempty response alone.
@@ -366,8 +371,10 @@ off. Diagnostics preserve the observed uppercase enums without changing UI state
 its relationship to the iPhone track timeline is not yet verified. Duration stays
 zero and thumbnail stays empty even during AirPlay. Native Roon also has text
 during play/pause, but reports exact `PAUSED` and `pause` on pause; its duration
-and thumbnail remain empty/zero. Guarded AirPlay/native Roon text publishing is
-enabled; Cast text, Artwork, speculative playback buttons and unit conversion
+and thumbnail remain empty/zero. A Roon pause at 4:00/4:46 produced position0;
+after a seek/resume its counter changed from573 to420 despite forward playback.
+This is not a verified track position. Guarded AirPlay/native Roon text and
+native Roon playing/paused display are enabled; Cast text, Artwork, speculative playback buttons and unit conversion
 remain disabled. Command effects and installed-HA Roon presentation still need
 field checks.
 
