@@ -7,7 +7,7 @@ readback are available. No account sign-in or remote API is used by the integrat
 
 ## Requirements
 
-- Home Assistant 2026.9.4 or newer.
+- Home Assistant 2026.12.0 or newer.
 - Soundbar reachable from Home Assistant with IP Control enabled.
 - Local JSON-RPC HTTPS port 1516; stable physical identity metadata on port
   8001 or 9110 is required when binding a host.

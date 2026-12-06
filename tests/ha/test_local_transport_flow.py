@@ -291,7 +291,7 @@ async def test_import_authenticates_then_enables_hybrid_without_reidentification
 async def test_import_rechecks_own_device_after_credential_validation(
     hass, entry, local_transports, private_store
 ):
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, "local_identity": IDENTITY}

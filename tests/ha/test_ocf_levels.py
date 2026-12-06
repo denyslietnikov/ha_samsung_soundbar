@@ -193,8 +193,10 @@ async def test_translated_names_preserve_registered_ids(
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert level_ids(hass, entry) == saved
+    assert registry.async_get(saved["audio_sync"]).name == "My delay"
     assert (
-        hass.states.get(saved["audio_sync"]).attributes["friendly_name"] == "My delay"
+        hass.states.get(saved["audio_sync"]).attributes["friendly_name"]
+        == "Soundbar Q800F My delay"
     )
 
 

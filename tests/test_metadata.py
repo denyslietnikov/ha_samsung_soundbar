@@ -3,6 +3,7 @@
 import json
 import re
 import unittest
+from importlib.metadata import version
 from pathlib import Path
 
 import yaml
@@ -13,6 +14,12 @@ INTEGRATION = ROOT / "custom_components" / "samsung_soundbar"
 
 
 class MetadataTests(unittest.TestCase):
+    def test_ha_baseline_matches_test_runtime(self):
+        minimum = json.loads((ROOT / "hacs.json").read_text())["homeassistant"]
+        self.assertEqual(minimum, "2026.12.0")
+        self.assertEqual(version("homeassistant"), minimum)
+        self.assertEqual(version("pytest-homeassistant"), minimum)
+
     def test_manifest_order_and_local_dependencies(self):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text())
         self.assertEqual(list(manifest)[:2], ["domain", "name"])

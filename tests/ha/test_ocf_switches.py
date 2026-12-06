@@ -132,8 +132,9 @@ async def test_new_switch_names_are_translated_without_changing_ids(
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert registered(hass, entry) == before
+    assert registry.async_get(saved["moderate_bass"]).name == "My bass setting"
     assert hass.states.get(saved["moderate_bass"]).attributes["friendly_name"] == (
-        "My bass setting"
+        "Soundbar Q800F My bass setting"
     )
 
 
@@ -201,8 +202,6 @@ async def test_rejected_write_does_not_turn_on_switch_optimistically(
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).state == "off"
     audio.client.async_write.assert_awaited_once()
-
-
 
 
 async def test_forget_and_reimport_credential_preserves_switch_ids(

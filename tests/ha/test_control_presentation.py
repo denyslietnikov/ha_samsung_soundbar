@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.samsung_soundbar.const import DOMAIN
 
@@ -159,7 +159,11 @@ async def test_grouped_native_controls_keep_ids_and_custom_names(
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert registered(hass, entry) == before
-    assert hass.states.get(tone_ids[0]).attributes["friendly_name"] == "My bass"
+    assert registry.async_get(tone_ids[0]).name == "My bass"
+    assert (
+        hass.states.get(tone_ids[0]).attributes["friendly_name"]
+        == "Soundbar Q800F My bass"
+    )
 
 
 async def test_no_woofer_buttons_when_model_is_discovered_late(hass, entry, transports):

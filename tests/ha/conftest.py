@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.samsung_soundbar.const import (
     CONF_CONTROL_MODE,
@@ -32,9 +32,10 @@ LOCAL_STATUS = {
 }
 
 
-@pytest.fixture(autouse=True)
-def custom_integrations(enable_custom_integrations):
-    """Use this checkout's real integration, platforms and flows."""
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Keep HA storage writes isolated from the checkout and other tests."""
+    return hass_tmp_config_dir
 
 
 @pytest.fixture

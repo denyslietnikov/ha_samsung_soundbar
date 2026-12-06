@@ -612,6 +612,8 @@ async def test_verification_failure_rolls_back_a_successful_write(store):
 
 
 async def test_cancellation_during_disk_write_drains_and_rolls_back(store):
+    from homeassistant.helpers import storage
+
     from custom_components.samsung_soundbar.ocf_credentials import (
         parse_credential_bundle,
     )
@@ -622,23 +624,30 @@ async def test_cancellation_during_disk_write_drains_and_rolls_back(store):
     )
     await store.async_save(old)
     started, release = threading.Event(), threading.Event()
-    original = store.store._write_prepared_data
+    original = storage.write_utf8_file_atomic
 
-    def delayed(*args):
-        started.set()
-        release.wait(3)
-        return original(*args)
+    def delayed(path, *args, **kwargs):
+        if Path(path) == Path(store.store.path) and not started.is_set():
+            started.set()
+            release.wait(3)
+        return original(path, *args, **kwargs)
 
-    with patch.object(store.store, "_write_prepared_data", side_effect=delayed):
+    with patch.object(storage, "write_utf8_file_atomic", side_effect=delayed):
         task = asyncio.create_task(store.async_save(new))
-        await asyncio.to_thread(started.wait, 1)
-        task.cancel()
-        await asyncio.sleep(0)
-        task.cancel()
-        release.set()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        await hass_executor_done(store.hass)
+        try:
+            assert await asyncio.to_thread(started.wait, 1)
+            task.cancel()
+            await asyncio.sleep(0)
+            task.cancel()
+            release.set()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            await hass_executor_done(store.hass)
+        finally:
+            release.set()
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
     assert await store.async_load() == old
 
 

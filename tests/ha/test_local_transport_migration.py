@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 import custom_components.samsung_soundbar as integration
 from custom_components.samsung_soundbar.const import DOMAIN

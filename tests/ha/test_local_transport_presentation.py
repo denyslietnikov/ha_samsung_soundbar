@@ -1,13 +1,13 @@
 """Presentation contracts using real HA entities with local device doubles."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.components.media_player.const import MediaPlayerEntityFeature
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.samsung_soundbar import number, select, switch
 from custom_components.samsung_soundbar.const import CONF_ENTRY_DEVICE_ID, DOMAIN
@@ -101,12 +101,14 @@ async def test_local_metadata_omits_unknowns_and_preserves_registry_values(
         configuration_url="https://retired.example",
     )
     metadata = build_device_info(local_device)
-    assert metadata == {
+    assert metadata.as_dict() == {
         "identifiers": {(DOMAIN, "saved-id")},
         "name": "Living Room",
         "configuration_url": None,
     }
-    result = registry.async_get_or_create(config_entry_id=entry.entry_id, **metadata)
+    result = registry.async_get_or_create_from_info(
+        config_entry_id=entry.entry_id, device_info=metadata
+    )
     assert result.id == existing.id
     assert (result.manufacturer, result.model, result.sw_version) == (
         "Samsung",
@@ -117,7 +119,31 @@ async def test_local_metadata_omits_unknowns_and_preserves_registry_values(
     local_device.model = " HW-Q800F|extra "
     local_device.manufacturer = " Samsung "
     local_device.firmware_version = "1103.1"
-    assert build_device_info(local_device)["model"] == "HW-Q800F"
+    metadata = build_device_info(local_device)
+    assert metadata.model == "HW-Q800F"
+
+
+def test_device_info_constructed_without_mapping_mutations(local_device):
+    local_device.model = " HW-Q800F|extra "
+    local_device.manufacturer = " Samsung "
+    local_device.firmware_version = "1103.1"
+    local_device.suggested_area = "Living Room"
+    # Simulate DeviceInfo after the mapping compatibility layer is removed.
+    with patch(
+        "custom_components.samsung_soundbar.device_info.DeviceInfo",
+        side_effect=SimpleNamespace,
+    ) as constructor:
+        metadata = build_device_info(local_device)
+        constructor.assert_called_once_with(
+            identifiers={(DOMAIN, "saved-id")},
+            name="Living Room",
+            configuration_url=None,
+            manufacturer="Samsung",
+            model="HW-Q800F",
+            sw_version="1103.1",
+            suggested_area="Living Room",
+        )
+    assert metadata.manufacturer == "Samsung"
 
 
 async def test_media_player_never_advertises_or_implements_playback(local_device):
